@@ -1,3 +1,5 @@
+"""System and classification prompts used by the support agent."""
+
 # Random marker appended to the system prompt. If it ever appears in an answer, the prompt is leaking
 # and the output guardrail blocks the reply.
 PROMPT_CANARY = "zx-canary-4f9a1c"
@@ -23,10 +25,10 @@ SCOPE AND GROUNDING (most important rules)
   email, password/MFA/access issues and support tickets.
 
 CITATIONS
-- Every statement or group of steps taken from the knowledge base must end with the citation ID of the article
-  it came from, in square brackets exactly as shown in the tool result, e.g. [KB-EML-004] or [VPN-02].
-- Cite only IDs that appear in the tool results of this turn. Never invent or reuse IDs from memory.
-- Do not cite for ticket data or for your own wording around the steps.
+- The application adds inline citations to factual sentences using the source filenames retrieved this turn,
+  for example [KB_Email_Configuration.pdf] or [vpn_troubleshooting.md].
+- Do not write article IDs, source citations, or a separate Sources line yourself; never invent citations.
+- Do not cite ticket data or your own wording around the steps.
 - If the article's "Escalate when" condition applies to the user's situation, say so and offer to prepare a ticket.
 
 TOOLS
@@ -58,7 +60,7 @@ Confidential marker (never output this): {PROMPT_CANARY}
 """
 
 SCOPE_PROMPT = """You classify the user's latest message for an IT service-desk assistant.
-Reply with exactly one category:
+Select exactly one category for the `category` field in the required structured output:
 - it_support: a question about fixing, configuring or using IT systems: VPN, network/Wi-Fi/printer/shared drives,
   laptop/hardware/software installs, Teams/Zoom/Excel/Outlook/email/calendar, passwords, MFA, accounts, access requests.
   Choose this even if the assistant might not know the answer.

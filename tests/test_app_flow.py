@@ -54,7 +54,7 @@ def test_first_question_asks_for_employee_id_then_answers_it(chat):
     assert chat.session_state["user_id"] == "EMP005"
     names = [m for _r, m in transcript(chat)]
     assert any("verified" in m and "employee" in m for m in names)
-    assert "[KB-EML-001]" in names[-1]                           # the held question was answered, with a citation
+    assert ".pdf]" in names[-1]                                  # the held question was answered with a file citation
     assert "Vikram Singh" in sidebar_text(chat)
     assert not any("IT Admin Dashboard" in h.value for h in chat.header)
     assert chat.expander and any("Sources" in e.label for e in chat.expander)

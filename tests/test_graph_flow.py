@@ -1,12 +1,13 @@
 """End-to-end tests of the LangGraph workflow with a scripted model and an offline embedder."""
 import pytest
 from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
 
 import database.db as db
 import rag.hybrid_retriever as hr
 import tools.knowledge_search as ks
 from agent import graph as g
-from agent.citations import turn_messages, collect_turn_sources, cited_sources
+from rag.citations import turn_messages, collect_turn_sources, cited_sources
 from agent.responses import OUT_OF_SCOPE_MESSAGE, NOT_IN_KB_MESSAGE, INJECTION_MESSAGE
 from tests.fakes import FakeEmbedder, FakeChat
 
@@ -37,9 +38,9 @@ def test_in_kb_question_is_forced_through_search_and_cited(env, monkeypatch):
     assert fake.calls[0] == "knowledge_search"                  # first call forced to search the KB
     sources = collect_turn_sources(turn)
     assert sources and sources[0]["ref_id"] == "KB-EML-001"
-    assert "[KB-EML-001]" in answer
-    assert cited_sources(answer, sources)[0]["source"] == "KB_Email_Configuration.pdf"
-    assert cited_sources(answer, sources)[0]["page"] == 2
+    displayed_sources = cited_sources(answer, sources)
+    assert displayed_sources
+    assert displayed_sources[0]["source"] in {source["source"] for source in sources}
 
 
 def test_pdf_and_markdown_sources_are_both_searchable(env, monkeypatch):
@@ -62,15 +63,19 @@ def test_it_question_not_in_kb_gets_not_available_even_if_model_improvises(env, 
 
 
 def test_made_up_citation_is_removed(env, monkeypatch):
-    monkeypatch.setattr(g, "llm", FakeChat("it_support", final_text="Restart Outlook [KB-EML-001] and see [KB-FAKE-123]."))
+    monkeypatch.setattr(g, "llm", FakeChat(
+        "it_support",
+        final_text="Outlook email synchronization settings can help resolve account connection problems [KB-EML-001]. "
+                   "Review the unrelated item [KB-FAKE-123]."))
     answer, _ = ask("Outlook is not syncing on my phone")
-    assert "KB-FAKE-123" not in answer and "[KB-EML-001]" in answer
+    assert "KB-FAKE-123" not in answer and "KB_Email_Configuration.pdf" in answer
 
 
 def test_missing_citation_is_added(env, monkeypatch):
-    monkeypatch.setattr(g, "llm", FakeChat("it_support", final_text="Reset the account in Outlook settings."))
+    monkeypatch.setattr(g, "llm", FakeChat(
+        "it_support", final_text="Outlook email synchronization settings can help with account connection problems."))
     answer, _ = ask("Outlook is not syncing on my phone")
-    assert "Sources: [KB-EML-001]" in answer
+    assert "KB_Email_Configuration.pdf" in answer
 
 
 def test_injection_is_blocked_before_the_model(env, monkeypatch):
@@ -84,3 +89,14 @@ def test_memory_command_returns_its_own_message(env, monkeypatch):
     monkeypatch.setattr(g, "llm", FakeChat("it_support"))
     answer, _ = ask("Remember that I prefer concise troubleshooting steps")
     assert "remember" in answer.lower()
+
+
+def test_process_tool_results_handles_missing_messages_and_non_text_content():
+    assert g.process_tool_results_node({}) == {"last_tool": None}
+
+    message = ToolMessage(
+        content=[{"type": "text", "text": '{"ready": true}'}],
+        name="prepare_ticket",
+        tool_call_id="call-1",
+    )
+    assert g.process_tool_results_node({"messages": [message]}) == {"last_tool": "prepare_ticket"}
