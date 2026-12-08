@@ -1,0 +1,9 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+logs/
+database/*.db
+database/faiss_openai/
+.pytest_cache/

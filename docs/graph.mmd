@@ -1,0 +1,46 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	dispatch(dispatch)
+	scope_check(scope_check)
+	out_of_scope(out_of_scope)
+	blocked(blocked)
+	output_guard(output_guard)
+	agent(agent)
+	tools(tools<hr/><small><em>__tools = knowledge_search, ticket_lookup, prepare_ticket, ticket_escalation, ticket_update, ticket_close_request</em></small>)
+	after_tools(after_tools)
+	confirmation(confirmation)
+	create_ticket(create_ticket)
+	cancel_ticket(cancel_ticket)
+	clarify_confirmation(clarify_confirmation)
+	memory_ack(memory_ack)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> dispatch;
+	after_tools -.-> agent;
+	after_tools -.-> confirmation;
+	agent -.-> output_guard;
+	agent -.-> tools;
+	dispatch -.-> blocked;
+	dispatch -. &nbsp;cancel&nbsp; .-> cancel_ticket;
+	dispatch -. &nbsp;clarify&nbsp; .-> clarify_confirmation;
+	dispatch -. &nbsp;create&nbsp; .-> create_ticket;
+	dispatch -.-> memory_ack;
+	dispatch -. &nbsp;agent&nbsp; .-> scope_check;
+	scope_check -.-> agent;
+	scope_check -.-> out_of_scope;
+	tools --> after_tools;
+	blocked --> __end__;
+	cancel_ticket --> __end__;
+	clarify_confirmation --> __end__;
+	confirmation --> __end__;
+	create_ticket --> __end__;
+	memory_ack --> __end__;
+	out_of_scope --> __end__;
+	output_guard --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc

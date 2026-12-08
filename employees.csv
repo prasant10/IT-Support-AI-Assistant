@@ -1,0 +1,31 @@
+employee_id,name,department,email_id
+EMP001,Aarav Sharma,Engineering,aarav.sharma@example.com
+EMP002,Priya Iyer,Human Resources,priya.iyer@example.com
+EMP003,Rohan Mehta,Finance,rohan.mehta@example.com
+EMP004,Ananya Reddy,Marketing,ananya.reddy@example.com
+EMP005,Vikram Singh,Sales,vikram.singh@example.com
+EMP006,Sneha Patil,Engineering,sneha.patil@example.com
+EMP007,Arjun Nair,IT Support,arjun.nair@example.com
+EMP008,Kavya Menon,Operations,kavya.menon@example.com
+EMP009,Rahul Verma,Engineering,rahul.verma@example.com
+EMP010,Neha Gupta,Finance,neha.gupta@example.com
+EMP011,Siddharth Joshi,Sales,siddharth.joshi@example.com
+EMP012,Pooja Desai,Marketing,pooja.desai@example.com
+EMP013,Karan Malhotra,Legal,karan.malhotra@example.com
+EMP014,Divya Krishnan,Human Resources,divya.krishnan@example.com
+EMP015,Aditya Kulkarni,Engineering,aditya.kulkarni@example.com
+EMP016,Meera Bhatt,Customer Support,meera.bhatt@example.com
+EMP017,Nikhil Agarwal,Operations,nikhil.agarwal@example.com
+EMP018,Isha Chopra,Product Management,isha.chopra@example.com
+EMP019,Manish Yadav,IT Support,manish.yadav@example.com
+EMP020,Shruti Banerjee,Finance,shruti.banerjee@example.com
+EMP021,Harsh Pandey,Sales,harsh.pandey@example.com
+EMP022,Tanvi Shah,Product Management,tanvi.shah@example.com
+EMP023,Gaurav Chauhan,Engineering,gaurav.chauhan@example.com
+EMP024,Lakshmi Narayanan,Customer Support,lakshmi.narayanan@example.com
+EMP025,Deepak Rao,Operations,deepak.rao@example.com
+EMP026,Riya Kapoor,Marketing,riya.kapoor@example.com
+EMP027,Suresh Pillai,Legal,suresh.pillai@example.com
+EMP028,Aishwarya Nambiar,Engineering,aishwarya.nambiar@example.com
+EMP029,Amit Tiwari,Sales,amit.tiwari@example.com
+EMP030,Sanya Bose,Human Resources,sanya.bose@example.com
