@@ -1,4 +1,3 @@
-
 # Agentic AI – IT Support Assistant
 ### OpenAI, LangGraph, RAG and Long-Term User Memory
 
@@ -32,11 +31,11 @@ The application provides conversational IT support, knowledge-base-driven answer
 - User roles (`employee` / `it_admin`) are retrieved from the database.
 - Employee IDs are verified by the application and are never sent to the language model.
 
-### Verified Knowledge-Base Citations
-- Factual sentences use inline source-file citations, such as `[KB_Email_Configuration.pdf]`.
-- Citations are validated against the documents actually retrieved.
-- The UI displays a Sources panel containing the article ID, title, source file, and page number.
-- Fabricated or unverified citations are removed.
+### Verified Knowledge-Base Sources
+- Answers do not contain inline source citations.
+- The UI displays a Sources panel containing up to two retrieved articles.
+- Each source entry includes the article ID, title, source file, and page number.
+- Unverified model-generated citations are removed.
 
 ### Guardrails and Security
 - Input validation and maximum message-length checks.
@@ -125,7 +124,7 @@ app.py
   ├── rag/
   │    ├── service.py
   │    ├── citations.py
-  │    │    └── Sentence-level TF-IDF citation matching to source filenames
+  │    │    └── Source collection and stripping of inline citations
   │    │
   │    ├── document_loader.py
   │    ├── chunking.py
@@ -441,25 +440,18 @@ Every generated chunk retains:
 - Source filename.
 - Page number, where applicable.
 
-### 8.2 Citation Validation
+### 8.2 Source References
 
-Factual knowledge-base statements receive inline citations to retrieved source files.
+The model's answer is kept free of inline citations. The application separately displays up to two verified sources in the Sources panel.
 
-Example:
+The source workflow:
 
-```text
-Follow the recommended Outlook troubleshooting steps [KB_Email_Configuration.pdf].
-```
+1. Collects retrieved article chunks and their source metadata.
+2. Removes article-ID and source-file citations from the answer text.
+3. Selects at most two highest-ranked retrieved sources for the panel.
+4. Displays the article ID, title, source file, and page number.
 
-The citation workflow:
-
-1. Collects the retrieved article chunks and their source filenames.
-2. Uses TF-IDF and cosine similarity to match each factual answer sentence to its most relevant chunks.
-3. Adds inline citations using the retrieved source filenames, with up to two matches per sentence.
-4. Removes legacy article-ID citations and source-file citations that were not retrieved this turn.
-5. Displays the verified sources in the UI.
-
-The Sources panel is generated from the actual retrieval results, not from model-generated citation text.
+The Sources panel is generated from actual retrieval results, not from model-generated citation text.
 
 ### 8.3 Out-of-Domain Questions
 
@@ -720,9 +712,9 @@ Example IDs:
 
 | User Prompt | Expected Behaviour |
 |---|---|
-| Outlook is not syncing on my phone | Provides troubleshooting steps with `[KB-EML-001]` and a Sources panel. |
+| Outlook is not syncing on my phone | Provides troubleshooting steps and a Sources panel with up to two references. |
 | How do I reset my VPN password? | Retrieves and cites relevant VPN articles from the Markdown knowledge base. |
-| VPN authentication failed | Provides relevant troubleshooting guidance with VPN article citations. |
+| VPN authentication failed | Provides relevant troubleshooting guidance and a Sources panel with up to two references. |
 | My laptop battery drains within an hour | Retrieves `[KB-LPT-003]`. |
 
 ### Out-of-Domain and Unsupported Questions

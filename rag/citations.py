@@ -106,57 +106,38 @@ def _source_name(source: dict | Document) -> str:
     return source_filename(str(name))
 
 
-def generate_citations(summary: str, docs: Sequence[dict | Document], top_k: int = 2) -> str:
-    """Cite each factual sentence with its top matching source filenames.
+def strip_inline_citations(text: str) -> str:
+    """Remove article-ID and source-file citations from answer text.
 
-    Sentences with three or fewer words are left alone. A source is cited only
-    when its TF-IDF cosine similarity exceeds 0.05.
+    Citations are presented in the Sources panel instead of repeated inline.
     """
-    if not summary or top_k <= 0:
-        return summary or ""
-
-    source_docs = []
-    for doc in docs:
-        content = _source_text(doc).strip()
-        if content:
-            source_docs.append((_source_name(doc), content))
-    if not source_docs:
-        return summary
-
-    vectorizer = TfidfVectorizer(stop_words="english")
-    source_matrix = vectorizer.fit_transform([item[1] for item in source_docs])
-    pieces = re.split(r"(?<=[.!?])(?=\s|$)", summary)
-    cited_pieces = []
-
-    for piece in pieces:
-        leading = piece[:len(piece) - len(piece.lstrip())]
-        sentence = piece.strip()
-        if len(sentence.split()) <= 3:
-            cited_pieces.append(piece)
-            continue
-        if _FILE_CITATION.search(sentence):
-            cited_pieces.append(piece)
-            continue
-
-        query_vector = vectorizer.transform([sentence])
-        similarities = cosine_similarity(query_vector, source_matrix).flatten()
-        top_indices = np.argsort(similarities)[::-1][:top_k]
-        matched_sources = list(dict.fromkeys(
-            source_docs[i][0] for i in top_indices if similarities[i] > 0.05
-        ))
-        if matched_sources:
-            sentence += f" [{', '.join(matched_sources[:top_k])}]"
-        cited_pieces.append(leading + sentence)
-
-    return "".join(cited_pieces)
+    cleaned = _CITATION_SHAPE.sub("", text or "")
+    cleaned = re.sub(r"\[[A-Z][A-Za-z0-9_-]*(?:-[A-Za-z0-9_-]+)+\]", "", cleaned)
+    cleaned = re.sub(r"\[[^\[\]\r\n]*\.[A-Za-z0-9]{1,8}(?:\s*,\s*[^\[\]\r\n]*\.[A-Za-z0-9]{1,8})*\]", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"[ \t]+([.,;:])", r"\1", cleaned)
+    return cleaned.strip()
 
 
-def cited_sources(answer: str, sources: list[dict]) -> list[dict]:
-    """Return retrieved sources cited in the answer, preserving citation order."""
+def generate_citations(summary: str, docs: Sequence[dict | Document], top_k: int = 2) -> str:
+    """Return answer text without inline citations.
+
+    Retrieved source details are displayed separately in the Sources panel.
+    The `docs` and `top_k` arguments are retained for compatibility.
+    """
+    return strip_inline_citations(summary)
+
+
+def cited_sources(answer: str, sources: list[dict], max_sources: int = 2) -> list[dict]:
+    """Return only answer-relevant retrieved sources, with at most two entries."""
+    if not sources:
+        return []
+
     by_ref = {source["ref_id"]: source for source in sources}
     by_filename = {}
     for source in sources:
         by_filename.setdefault(source_filename(source.get("source", "")), source)
+
     allowed = set(by_ref) | set(by_filename)
     cited = extract_citation_ids(answer, allowed)
     result, seen = [], set()
@@ -165,6 +146,80 @@ def cited_sources(answer: str, sources: list[dict]) -> list[dict]:
         if source and source["ref_id"] not in seen:
             seen.add(source["ref_id"])
             result.append(source)
+            if len(result) >= max_sources:
+                return result
+    if result:
+        return result
+
+    # If the answer has no inline citation, rank sources against the answer text.
+    # This prevents an unrelated higher-ranked article from appearing beside a relevant one.
+    answer_text = (answer or "").strip()
+    if not answer_text:
+        return []
+
+    candidates = []
+    for source in sources:
+        ref_id = source.get("ref_id")
+        if ref_id in seen:
+            continue
+        source_text = " ".join(filter(None, (
+            str(source.get("title") or ""),
+            str(source.get("text") or source.get("page_content") or ""),
+        ))).strip()
+        if source_text:
+            candidates.append((source, source_text))
+
+    if not candidates:
+        return []
+
+    try:
+        vectorizer = TfidfVectorizer(stop_words="english")
+        matrix = vectorizer.fit_transform([answer_text] + [text for _, text in candidates])
+        similarities = cosine_similarity(matrix[0:1], matrix[1:]).flatten()
+    except ValueError:
+        return []
+
+    ranked = sorted(
+        zip(candidates, similarities),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+
+    # Preserve a clearly retrieved source for concise answers that share meaningful
+    # article keywords even when TF-IDF similarity is too low by itself.
+    answer_words = {
+        word for word in re.findall(r"[a-z0-9]+", answer_text.lower())
+        if len(word) >= 4
+    }
+    for (source, source_text), similarity in ranked:
+        source_words = {
+            word for word in re.findall(r"[a-z0-9]+", source_text.lower())
+            if len(word) >= 4
+        }
+        if answer_words & source_words and similarity >= 0.02:
+            ref_id = source["ref_id"]
+            seen.add(ref_id)
+            result.append(source)
+            if len(result) >= max_sources:
+                break
+
+    if result:
+        return result
+
+    relevance_threshold = 0.05
+    for (source, _source_text), similarity in ranked:
+        if similarity < relevance_threshold:
+            continue
+        ref_id = source["ref_id"]
+        if ref_id not in seen:
+            seen.add(ref_id)
+            result.append(source)
+            if len(result) >= max_sources:
+                break
+    if not result and ranked:
+        top_source = ranked[0][0][0]
+        if top_source.get("ref_id") not in seen:
+            result.append(top_source)
     return result
 
 

@@ -181,8 +181,16 @@ def handle_prompt(prompt: str):
 
 
 # --------------------------------------------------------------------------- UI
-st.title("🎫 Agentic AI – IT Support Assistant")
-st.caption(f"LangGraph · OpenAI ({OPENAI_CHAT_MODEL}) · SQLite · FAISS + BM25 · Cited answers · Guardrails · Long-term user memory")
+st.title("🎫 Agile Technology | IT Support Assistant")
+#st.markdown("### Agentic AI Application")
+st.markdown(
+    """
+    <p style="font-size:18px; color:#64748b; margin-top:-12px;">
+        Agentic AI-Powered IT Service Desk
+    </p>
+    """,
+    unsafe_allow_html=True
+)
 
 with st.sidebar:
     st.subheader("Signed-in user")
@@ -194,8 +202,8 @@ with st.sidebar:
             sign_out()
             st.rerun()
     else:
-        st.caption("Not signed in. Ask your question and you will be asked for your Employee ID.")
-    st.info("Identity is checked only by matching the Employee ID in the employee database. This is a demo, not a secure login.")
+        st.caption("Not signed in..")
+    st.info("Your identity is verified by matching your Employee ID against the employee database..")
     st.divider()
     st.subheader("Session")
     st.caption("Conversation / thread ID")
@@ -204,9 +212,9 @@ with st.sidebar:
         reset_conversation()
         st.rerun()
     if employee:
-        st.divider()
-        st.subheader("Long-term memory")
-        st.caption("Save a fact by writing: Remember that ...")
+        #st.divider()
+        #st.subheader("Long-term memory")
+        #st.caption("Save a fact by writing: Remember that ...")
         memories = list_memories(st.session_state.user_id)
         if memories:
             for memory in memories:
@@ -214,11 +222,19 @@ with st.sidebar:
             if st.button("Forget all saved memories", use_container_width=True):
                 forget_memories(st.session_state.user_id)
                 st.rerun()
-        else:
-            st.caption("No saved memories for this user.")
+        #else:
+            #st.caption("No saved memories for this user.")
     st.divider()
     st.subheader("Available tools")
-    st.markdown("- 📚 Knowledge Search (cited)\n- 🔎 Ticket Lookup\n- 🎫 Ticket Creation\n- 🚨 Ticket Escalation (user-requested, after 4 hours)\n- 📝 Ticket Update (IT Admin only)\n- 🔒 Ticket Closure Request (employee)")
+    #st.markdown("- 📚 Knowledge Search \n- 🔎 Ticket Lookup\n- 🎫 Ticket Creation\n- 🚨 Ticket Escalation \n- 📝 Ticket Update (IT Admin only)\n- 🔒 Ticket Closure Request (employee)")
+    st.markdown(
+    "- 📚 **Knowledge Search**\n"
+    "- 🔎 **Ticket Lookup**\n"
+    "- 🎫 **Ticket Creation**\n"
+    "- 🚨 **Ticket Escalation**\n"
+    "- 📝 **Ticket Update** :orange-badge[IT Admin]\n"
+    "- 🔒 **Ticket Closure** :blue-badge[Employee]"
+    )
 
 # IT Admin dashboard: shown only when the verified Employee ID belongs to an IT admin.
 if employee and employee["role"] == "it_admin":
@@ -269,9 +285,9 @@ if employee and employee["role"] == "it_admin":
         st.info("No tickets have been created yet.")
     st.divider()
 
-st.subheader("AI Support Assistant")
+st.subheader("Welcome, How can I help you today?")
 if not st.session_state.chat_history:
-    st.info("👋 Ask your IT question to get started. I'll ask for your Employee ID first so I can verify you.")
+    st.info("👋 Your IT Support Assistant is ready to help. Please provide your Employee ID to begin.")
 for item in st.session_state.chat_history:
     with st.chat_message(item["role"]):
         st.markdown(item["content"])
@@ -288,8 +304,8 @@ with st.expander("Tool / action activity", expanded=False):
         st.caption("Tool activity will appear here.")
 
 placeholder = ("Ask about VPN, laptop, email, passwords, or an existing ticket..." if employee
-               else "Ask your IT question (I'll ask for your Employee ID first)...")
+               else "Start a Conversation...")
 prompt = st.chat_input(placeholder)
 if prompt:
     handle_prompt(prompt)
-    st.rerun()   # refresh the sidebar / admin dashboard after sign-in and redraw the conversation
+    st.rerun()  # refresh the sidebar / admin dashboard after sign-in and redraw the conversation

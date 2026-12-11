@@ -67,15 +67,24 @@ def test_made_up_citation_is_removed(env, monkeypatch):
         "it_support",
         final_text="Outlook email synchronization settings can help resolve account connection problems [KB-EML-001]. "
                    "Review the unrelated item [KB-FAKE-123]."))
-    answer, _ = ask("Outlook is not syncing on my phone")
-    assert "KB-FAKE-123" not in answer and "KB_Email_Configuration.pdf" in answer
+    answer, turn = ask("Outlook is not syncing on my phone")
+    sources = collect_turn_sources(turn)
+    displayed_sources = cited_sources(answer, sources)
+    assert "KB-FAKE-123" not in answer
+    assert "KB-EML-001" not in answer
+    assert displayed_sources
+    assert len(displayed_sources) <= 2
 
 
-def test_missing_citation_is_added(env, monkeypatch):
+def test_missing_citation_is_not_added(env, monkeypatch):
     monkeypatch.setattr(g, "llm", FakeChat(
         "it_support", final_text="Outlook email synchronization settings can help with account connection problems."))
-    answer, _ = ask("Outlook is not syncing on my phone")
-    assert "KB_Email_Configuration.pdf" in answer
+    answer, turn = ask("Outlook is not syncing on my phone")
+    sources = collect_turn_sources(turn)
+    displayed_sources = cited_sources(answer, sources)
+    assert "[" not in answer or "]" not in answer
+    assert displayed_sources
+    assert len(displayed_sources) <= 2
 
 
 def test_injection_is_blocked_before_the_model(env, monkeypatch):

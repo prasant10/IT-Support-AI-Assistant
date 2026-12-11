@@ -2,7 +2,10 @@
 
 import csv
 import sqlite3
+import re
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
+from math import ceil
 from pathlib import Path
 from config import DATABASE_PATH
 
@@ -265,8 +268,48 @@ def get_ticket_status_history(ticket_id):
             WHERE h.ticket_id=? ORDER BY h.changed_at DESC""", (ticket_id.strip().upper(),)).fetchall()]
 
 
+def _normalize_issue_text(text: str) -> str:
+    """Normalize issue text for duplicate comparison."""
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def find_duplicate_ticket(employee_id, category, description):
+    """Find an existing ticket for the same employee and sufficiently similar issue.
+
+    Closed and cancelled tickets are excluded. Category matching is exact, while
+    descriptions use normalized text and fuzzy similarity to catch small wording changes.
+    """
+    employee_id = (employee_id or "").strip().upper()
+    category = (category or "").strip().title()
+    target = _normalize_issue_text(description)
+    if not employee_id or not category or not target:
+        return None
+
+    with get_connection() as conn:
+        rows = conn.execute("""
+            SELECT ticket_id, category, description, priority, status, created_at
+            FROM tickets
+            WHERE employee_id=? AND LOWER(category)=LOWER(?)
+              AND LOWER(status) NOT IN ('closed', 'cancelled')
+            ORDER BY created_at DESC
+        """, (employee_id, category)).fetchall()
+
+    for row in rows:
+        existing = _normalize_issue_text(row["description"])
+        if not existing:
+            continue
+        similarity = 1.0 if target == existing else SequenceMatcher(None, target, existing).ratio()
+        stop_words = {"the", "and", "for", "with", "from", "that", "this", "keep", "keeps", "will", "not", "my", "is"}
+        target_words = {word for word in target.split() if len(word) >= 3 and word not in stop_words}
+        existing_words = {word for word in existing.split() if len(word) >= 3 and word not in stop_words}
+        overlap = len(target_words & existing_words) / max(len(target_words | existing_words), 1)
+        if similarity >= 0.72 or overlap >= 0.60:
+            return dict(row)
+    return None
+
+
 def insert_ticket(employee_id, category, description, priority):
-    """Create a ticket for an active employee and return its generated details."""
+    """Create a ticket unless the same employee already has a similar unresolved issue."""
     from uuid import uuid4
     employee = get_employee(employee_id)
     if not employee:
@@ -274,6 +317,10 @@ def insert_ticket(employee_id, category, description, priority):
     ticket_id = "INC" + str(int(datetime.now(timezone.utc).timestamp()))[-6:] + uuid4().hex[:2].upper()
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with get_connection() as conn:
+        # Check for duplicate tickets with a similar description
+        duplicate = find_duplicate_ticket(employee_id, category, description)
+        if duplicate:
+            raise ValueError(f"Duplicate ticket found: {duplicate['ticket_id']} - {duplicate['description']}")
         conn.execute("""INSERT INTO tickets
             (ticket_id, employee_id, category, description, priority, status, created_at)
             VALUES (?, ?, ?, ?, ?, 'Open', ?)""",
@@ -294,7 +341,6 @@ def request_ticket_escalation(employee_id, ticket_id, note=""):
 
     Returns a result code and message; early requests include the remaining wait.
     """
-    from math import ceil
     employee_id = (employee_id or "").strip().upper()
     ticket_id = (ticket_id or "").strip().upper()
     now = datetime.now(timezone.utc)

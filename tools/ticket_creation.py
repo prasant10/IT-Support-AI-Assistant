@@ -4,7 +4,7 @@ import json
 from typing import Annotated
 from langchain_core.tools import tool
 from langgraph.prebuilt import InjectedState
-from database.db import get_employee
+from database.db import get_employee, find_duplicate_ticket
 from utils.validators import validate_ticket_fields
 
 @tool
@@ -23,5 +23,19 @@ def prepare_ticket(
     employee = get_employee(employee_id) if not errors else None
     if errors or not employee:
         return json.dumps({"ready": False, "errors": errors or ["Signed-in employee was not found."]})
+    
+    # Check for duplicate tickets
+    duplicate = find_duplicate_ticket(employee_id, category, description)
+    if duplicate:
+        return json.dumps({
+            "ready": False,
+            "duplicate": True,
+            "existing_ticket": duplicate,
+            "errors": [
+                f"A similar ticket already exists: {duplicate['ticket_id']} "
+                f"(Status: {duplicate['status']})."
+            ],
+        })
+    
     return json.dumps({"ready": True, "employee_id": employee_id, "employee_name": employee["full_name"],
                        "category": category, "description": description, "priority": priority})

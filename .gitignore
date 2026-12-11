@@ -7,3 +7,5 @@ logs/
 database/*.db
 database/faiss_openai/
 .pytest_cache/
+*.db-shm
+*.db-wal

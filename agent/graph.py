@@ -25,7 +25,7 @@ from tools.ticket_creation import prepare_ticket
 from tools.ticket_escalation import ticket_escalation
 from tools.ticket_update import ticket_update
 from tools.ticket_close_request import ticket_close_request
-from database.db import insert_ticket
+from database.db import insert_ticket, find_duplicate_ticket
 from utils.validators import validate_ticket_fields
 
 if not OPENAI_API_KEY:
@@ -270,12 +270,33 @@ def create_ticket_node(state):
             "awaiting_confirmation": False,
             "pending_ticket": None,
         }
-    result = insert_ticket(
-        ticket["employee_id"],
-        ticket["category"],
-        ticket["description"],
-        ticket["priority"],
+    # Check for duplicates before creating the ticket
+    duplicate = find_duplicate_ticket(
+        ticket["employee_id"], ticket["category"], ticket["description"]
     )
+    if duplicate:
+        message = (
+            f"A similar ticket already exists: {duplicate['ticket_id']} "
+            f"(Status: {duplicate['status']}). No duplicate ticket was created."
+        )
+        return {
+            "messages": [AIMessage(content=message)],
+            "awaiting_confirmation": False,
+            "pending_ticket": None,
+        }
+    try:
+        result = insert_ticket(
+            ticket["employee_id"],
+            ticket["category"],
+            ticket["description"],
+            ticket["priority"],
+        )
+    except ValueError as exc:
+        return {
+            "messages": [AIMessage(content=f"Ticket was not created. {str(exc)}")],
+            "awaiting_confirmation": False,
+            "pending_ticket": None,
+        }
     message = (
         f"Ticket successfully created. Ticket ID: {result['ticket_id']}. "
         f"Status: {result['status']}."

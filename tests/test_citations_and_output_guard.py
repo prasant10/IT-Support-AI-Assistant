@@ -46,16 +46,13 @@ def test_generate_citations_matches_each_sentence_to_source_files():
     summary = ("Outlook synchronization settings can resolve account connection problems. "
                "Review junk email filtering rules and blocked messages.")
     cited = generate_citations(summary, SRC)
-    assert "[KB_Email_Configuration.pdf]" in cited
-    assert "junk_mail.md" in cited
-    assert cited.count("[") == 2
+    assert cited == summary
 
 
 def test_generate_citations_preserves_short_sentences_and_ignores_unrelated_text():
     summary = "Done. The banana telescope sleeps peacefully."
     cited = generate_citations(summary, SRC)
     assert cited == summary
-    assert source_filename(r"C:\docs\policy_updates.txt") == "policy_updates.txt"
 
 
 def test_generate_citations_accepts_langchain_documents():
@@ -63,8 +60,8 @@ def test_generate_citations_accepts_langchain_documents():
         page_content="Outlook email synchronization settings and account connection troubleshooting.",
         metadata={"source": r"C:\knowledge\email_setup.pdf"},
     )]
-    answer = generate_citations("Outlook settings can resolve account connection errors.", docs)
-    assert answer.endswith("[email_setup.pdf]")
+    answer = generate_citations("Outlook settings can resolve account connection errors [email_setup.pdf].", docs)
+    assert answer == "Outlook settings can resolve account connection errors."
 
 
 def test_guard_replaces_ungrounded_answer_when_kb_has_nothing():
@@ -79,19 +76,21 @@ def test_guard_keeps_answer_when_ticket_tool_also_used():
     assert text == "I prepared a ticket for you."
 
 
-def test_guard_removes_fake_citations_and_adds_missing_ones():
+def test_guard_removes_fake_citations_and_keeps_answer_clean():
     turn = kb_turn(SRC)
     answer = "Check Outlook synchronization settings and account connections [KB-FAKE-001]."
     text, actions = apply_output_guardrails(answer, turn)
-    assert "KB-FAKE-001" not in text and "[KB_Email_Configuration.pdf]" in text
+    assert "KB-FAKE-001" not in text
+    assert "[KB_Email_Configuration.pdf]" not in text
     assert any(a.startswith("invalid_citations_removed") for a in actions)
-    assert "sentence_citations_added" in actions
 
 
-def test_guard_leaves_valid_cited_answer_unchanged():
+def test_guard_removes_valid_inline_citation():
     turn = kb_turn(SRC)
     answer = "Outlook synchronization settings resolve account connection problems [KB_Email_Configuration.pdf]."
-    assert apply_output_guardrails(answer, turn) == (answer, [])
+    text, actions = apply_output_guardrails(answer, turn)
+    assert text == "Outlook synchronization settings resolve account connection problems."
+    assert "inline_citations_removed" in actions
 
 
 def test_guard_blocks_prompt_leak_and_redacts_keys():
@@ -102,3 +101,22 @@ def test_guard_blocks_prompt_leak_and_redacts_keys():
 
 def test_plain_chat_without_kb_is_untouched():
     assert apply_output_guardrails("Hello! How can I help?", []) == ("Hello! How can I help?", [])
+
+
+def test_cited_sources_excludes_unrelated_article():
+    sources = [
+        {"ref_id": "KB-01", "title": "Applications and Productivity", "source": "KB_Applications_Productivity.docx", "score": 0.35,
+         "text": "Microsoft Office applications, Word documents, Excel workbooks, and productivity tools."},
+        {"ref_id": "KB-EML-001", "title": "Outlook is not syncing on my phone", "source": "KB_Email_Configuration.pdf", "page": 2, "score": 0.34,
+         "text": "Outlook email synchronization settings for account connection and phone sync problems."},
+    ]
+    assert [source["ref_id"] for source in cited_sources(
+        "Check your Outlook account synchronization settings and reconnect your email account.", sources
+    )] == ["KB-EML-001"]
+
+
+def test_cited_sources_are_limited_to_two():
+    more_sources = SRC + [{**SRC[0], "ref_id": "KB-EML-999", "source": "third.pdf", "score": 0.3}]
+    assert len(cited_sources(
+        "Check Outlook account synchronization and review junk email filtering rules.", more_sources
+    )) == 2

@@ -1,7 +1,7 @@
 """Output guardrail applied to every final model answer before the user sees it."""
 from langchain_core.messages import ToolMessage
 
-from rag.citations import collect_turn_sources, generate_citations, sanitize_citations, source_filename
+from rag.citations import collect_turn_sources, sanitize_citations, source_filename, strip_inline_citations
 from agent.prompts import PROMPT_CANARY
 from agent.responses import NOT_IN_KB_MESSAGE, NOT_AVAILABLE_MARKER, LEAK_MESSAGE
 from utils.guardrails import redact_secrets
@@ -11,7 +11,8 @@ def apply_output_guardrails(answer: str, turn: list) -> tuple[str, list[str]]:
     """Return the safe answer and a list of guardrail actions.
 
     The guard blocks prompt leaks, redacts API keys, rejects ungrounded answers
-    when search found no source, and adds citations from retrieved chunks.
+    when search found no source, and removes inline citations. Verified sources
+    are displayed only in the application's Sources panel.
     """
     actions: list[str] = []
     text = answer or ""
@@ -41,9 +42,13 @@ def apply_output_guardrails(answer: str, turn: list) -> tuple[str, list[str]]:
         text, removed = sanitize_citations(text, allowed)
         if removed:
             actions.append(f"invalid_citations_removed:{','.join(removed)}")
-        if NOT_AVAILABLE_MARKER not in text:
-            cited = generate_citations(text, sources)
-            if cited != text:
-                text = cited
-                actions.append("sentence_citations_added")
+        cleaned = strip_inline_citations(text)
+        if cleaned != text:
+            text = cleaned
+            actions.append("inline_citations_removed")
+    else:
+        cleaned = strip_inline_citations(text)
+        if cleaned != text:
+            text = cleaned
+            actions.append("inline_citations_removed")
     return text, actions
